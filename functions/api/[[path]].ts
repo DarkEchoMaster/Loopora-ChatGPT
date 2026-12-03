@@ -127,8 +127,8 @@ async function handle(request:Request,env:Env) {
     const b=await request.json() as any;
     const imageDataUrl=typeof b?.imageDataUrl==="string"?b.imageDataUrl.trim():"";
     if(!imageDataUrl) return json({allowed:false,error:"Image payload is required."},400);
-    const match=/^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/i.exec(imageDataUrl);\n    if(!match||!["image/png","image/jpeg","image/jpg","image/webp","image/gif"].includes(match[1].toLowerCase())) return json({allowed:false,error:"Unsupported image format. Please upload a PNG, JPEG, WebP, or GIF image."},400);
-    if(!match) return json({allowed:false,error:"Unsupported image format. Please upload a PNG, JPEG, WebP, or GIF image."},400);
+    const match=/^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/i.exec(imageDataUrl);
+    if(!match||!["image/png","image/jpeg","image/jpg","image/webp","image/gif"].includes(match[1].toLowerCase())) return json({allowed:false,error:"Unsupported image format. Please upload a PNG, JPEG, WebP, or GIF image."},400);
     const mimeType=match[1].toLowerCase()==="image/jpg"?"image/jpeg":match[1].toLowerCase();
     const base64Data=match[2]; const estimatedBytes=Math.floor(base64Data.length*3/4);
     if(estimatedBytes<=0||estimatedBytes>12*1024*1024) return json({allowed:false,error:"Image exceeds the 12MB upload limit."},400);
