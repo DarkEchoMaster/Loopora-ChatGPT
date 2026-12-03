@@ -73,51 +73,6 @@ function normalizeRasterImage(
   });
 }
 
-export async function moderateImageDataUrl(
-  imageDataUrl: string,
-  context = 'user upload'
-): Promise<ImageModerationResponse> {
-  try {
-    const response = await fetch('/api/moderate-image', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageDataUrl, context })
-    });
-
-    const data = (await response.json().catch(() => null)) as {
-      allowed?: boolean;
-      category?: string;
-      reason?: string;
-      error?: string;
-    } | null;
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: data?.error || data?.reason || 'Unable to verify image safety.'
-      };
-    }
-
-    if (!data?.allowed) {
-      return {
-        ok: false,
-        category: data?.category,
-        error: data?.reason || data?.error || 'This image was flagged as inappropriate and cannot be uploaded.'
-      };
-    }
-
-    return {
-      ok: true,
-      category: data.category
-    };
-  } catch {
-    return {
-      ok: false,
-      error: 'Network error while checking image safety. Please try again.'
-    };
-  }
-}
-
 export async function processAndModerateImageFile(
   file: File,
   options?: {
@@ -149,14 +104,6 @@ export async function processAndModerateImageFile(
     const maxDimension = options?.maxDimension ?? 1400;
     const quality = options?.quality ?? 0.86;
     const normalizedDataUrl = await normalizeRasterImage(rawDataUrl, file.type, maxDimension, quality);
-
-    const moderation = await moderateImageDataUrl(normalizedDataUrl, options?.context);
-    if (!moderation.ok) {
-      return {
-        ok: false,
-        error: moderation.error || 'This image was flagged as inappropriate and cannot be uploaded.'
-      };
-    }
 
     return {
       ok: true,
