@@ -1,0 +1,9 @@
+name = "loopora"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-03"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "loopora-production"
+database_id = "91d0e1dd-3bb3-4744-8f9a-3ff946f03151"
+migrations_dir = "migrations"
