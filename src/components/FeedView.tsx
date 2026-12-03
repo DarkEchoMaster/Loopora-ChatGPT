@@ -243,7 +243,7 @@ export const FeedView: React.FC = () => {
               <PenSquare className="w-6 h-6 stroke-[1.8]" />
             </div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              No posts in the database yet
+              There are currently no posts on Loopora
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
               Your platform database is ready. Be the first to publish a post, share a photo, or start a poll!
