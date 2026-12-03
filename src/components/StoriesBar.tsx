@@ -39,12 +39,11 @@ import {
   Magnet,
   Volume2,
   VolumeX,
-  Loader2,
-  ShieldAlert
+  Loader2
 } from 'lucide-react';
 import { UserStory, StorySlide, StorySticker, StoryMusic, StoryReplyReference } from '../types';
 import { storyAudio } from '../utils/storyAudio';
-import { processAndModerateImageFile } from '../utils/imageModeration';
+import { processImageFile } from '../utils/imageProcessing';
 
 type OverlayTool = 'music' | 'icons' | 'stickers' | 'emojis' | 'filters' | 'time' | null;
 
@@ -235,7 +234,7 @@ export const StoriesBar: React.FC = () => {
   const [activeTool, setActiveTool] = useState<OverlayTool>(null);
 
   const [newStoryMedia, setNewStoryMedia] = useState<string>('');
-  const [isCheckingStoryMedia, setIsCheckingStoryMedia] = useState(false);
+  const [isProcessingStoryMedia, setIsCheckingStoryMedia] = useState(false);
   const [storyMediaError, setStoryMediaError] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<string>('original');
 
@@ -491,7 +490,6 @@ export const StoriesBar: React.FC = () => {
         setNewStoryMedia(result.dataUrl);
         pushHistory({ newStoryMedia: result.dataUrl });
       } else {
-        setStoryMediaError(result.error);
         showToast(result.error);
       }
     } finally {
@@ -1410,34 +1408,13 @@ export const StoriesBar: React.FC = () => {
             </div>
           )}
 
-          {/* Story Image Moderation Scanning / Error Indicator */}
+          {/* Story image processing indicator */}
           {isCheckingStoryMedia && (
             <div className="absolute inset-0 z-40 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2.5 pointer-events-auto">
               <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
               <span className="text-xs sm:text-sm font-semibold text-white">
-                Checking image safety...
+                Preparing image...
               </span>
-            </div>
-          )}
-
-          {storyMediaError && (
-            <div
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              className="absolute top-20 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:max-w-md z-40 px-3.5 py-2.5 rounded-2xl bg-rose-950/90 border border-rose-500/40 text-rose-100 text-xs flex items-center justify-between gap-2 shadow-xl backdrop-blur-md"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
-                <span className="leading-snug">{storyMediaError}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setStoryMediaError(null)}
-                className="text-rose-300 hover:text-white cursor-pointer shrink-0 p-1"
-                aria-label="Dismiss warning"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
             </div>
           )}
 
