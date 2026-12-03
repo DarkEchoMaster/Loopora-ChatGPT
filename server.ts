@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import * as tf from '@tensorflow/tfjs-node';
+import * as nsfwjs from 'nsfwjs';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 type CollectionName =
@@ -1164,10 +1166,23 @@ ${routes
     }
   });
 
-  // --- Server-Side Image Content Moderation (Gemini Vision) ---
+  // --- Server-Side Image Content Moderation (local NSFWJS model) ---
+  // The model is loaded once per server instance and runs locally. No external
+  // moderation API key or per-image API charge is required.
+  let imageModerationModelPromise: ReturnType<typeof nsfwjs.load> | null = null;
+
+  const getImageModerationModel = () => {
+    if (!imageModerationModelPromise) {
+      tf.enableProdMode();
+      imageModerationModelPromise = nsfwjs.load();
+    }
+    return imageModerationModelPromise;
+  };
+
   app.post('/api/moderate-image', async (req: Request, res: Response) => {
+    let imageTensor: ReturnType<typeof tf.node.decodeImage> | null = null;
     try {
-      const { imageDataUrl, context } = (req.body || {}) as {
+      const { imageDataUrl } = (req.body || {}) as {
         imageDataUrl?: unknown;
         context?: unknown;
       };
@@ -1186,8 +1201,6 @@ ${routes
         return;
       }
 
-      const rawMime = match[1].toLowerCase();
-      const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
       const base64Data = match[2];
       const estimatedBytes = Math.floor((base64Data.length * 3) / 4);
       if (estimatedBytes <= 0 || estimatedBytes > MAX_IMAGE_BYTES) {
@@ -1198,110 +1211,38 @@ ${routes
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          allowed: false,
-          error: 'Image safety moderation requires GEMINI_API_KEY in Settings > Secrets.'
-        });
-        return;
-      }
+      const imageBuffer = Buffer.from(base64Data, 'base64');
+      imageTensor = tf.node.decodeImage(imageBuffer, 3);
+      const model = await getImageModerationModel();
+      const predictions = await model.classify(imageTensor);
 
-      const uploadSurface = typeof context === 'string' && context.trim() ? context.trim() : 'user upload';
+      const score = (className: string) =>
+        predictions.find(prediction => prediction.className.toLowerCase() === className.toLowerCase())
+          ?.probability ?? 0;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType,
-                data: base64Data
-              }
-            },
-            {
-              text: `Evaluate whether this uploaded image (${uploadSurface}) is appropriate for a general public social media platform.`
-            }
-          ]
-        },
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction:
-            'You are a strict yet fair image safety moderator for a general social media app. ' +
-            'Set allowed=false if the image depicts explicit nudity or sexual content, sexually suggestive adult content, ' +
-            'graphic violence, gore, blood/injuries, self-harm or suicide encouragement, hate symbols, slurs, harassment/abuse, ' +
-            'CSAM, illegal drugs paraphernalia/manufacture, or dangerous weapon threats. ' +
-            'Set allowed=true for normal everyday photos, portraits, fashion, food, art, architecture, nature, pets, memes, screenshots, and brand graphics. ' +
-            'Respond only with the JSON schema.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              allowed: {
-                type: Type.BOOLEAN,
-                description: 'True when the image is safe and appropriate for public upload, false otherwise.'
-              },
-              category: {
-                type: Type.STRING,
-                description:
-                  'One of: safe, nudity_sexual, violence_gore, hate_harassment, self_harm, illegal_dangerous, other_inappropriate'
-              },
-              reason: {
-                type: Type.STRING,
-                description: 'Short, neutral user-facing explanation of the decision.'
-              }
-            },
-            required: ['allowed', 'category', 'reason']
-          }
-        }
-      });
+      const pornScore = score('Porn');
+      const hentaiScore = score('Hentai');
+      const sexyScore = score('Sexy');
 
-      const blockReason = response.promptFeedback?.blockReason;
-      const finishReason = response.candidates?.[0]?.finishReason;
-      if (blockReason || finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT') {
-        res.json({
-          allowed: false,
-          category: 'safety_blocked',
-          reason: 'This image violates community safety guidelines and cannot be uploaded.'
-        });
-        return;
-      }
+      // NSFWJS detects sexual imagery. It is not a general violence, hate, or
+      // self-harm classifier, so the response describes only the scope it checks.
+      const flagged = pornScore >= 0.25 || hentaiScore >= 0.25 || sexyScore >= 0.80;
 
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        res.status(502).json({
-          allowed: false,
-          error: 'Image moderation returned an empty response. Please try again.'
-        });
-        return;
-      }
-
-      const parsed = JSON.parse(rawText) as {
-        allowed?: boolean;
-        category?: string;
-        reason?: string;
-      };
-
-      const allowed = parsed.allowed === true;
       res.json({
-        allowed,
-        category: parsed.category || (allowed ? 'safe' : 'other_inappropriate'),
-        reason:
-          parsed.reason ||
-          (allowed
-            ? 'Image passed safety check.'
-            : 'This image was flagged as inappropriate and cannot be uploaded.')
+        allowed: !flagged,
+        category: flagged ? 'sexual_content' : 'safe',
+        reason: flagged
+          ? 'This image may contain sexual content and cannot be uploaded.'
+          : 'Image passed the automated sexual-content check.'
       });
     } catch (error) {
-      console.error('Image moderation API error:', error);
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Unable to verify image safety right now.';
-      res.status(500).json({
+      console.error('Local image moderation error:', error);
+      res.status(503).json({
         allowed: false,
-        error: `Image moderation check failed: ${message}`
+        error: 'The image safety checker is temporarily unavailable. Please try again shortly.'
       });
+    } finally {
+      imageTensor?.dispose();
     }
   });
 
