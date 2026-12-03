@@ -234,8 +234,7 @@ export const StoriesBar: React.FC = () => {
   const [activeTool, setActiveTool] = useState<OverlayTool>(null);
 
   const [newStoryMedia, setNewStoryMedia] = useState<string>('');
-  const [isProcessingStoryMedia, setIsCheckingStoryMedia] = useState(false);
-  const [storyMediaError, setStoryMediaError] = useState<string | null>(null);
+  const [isProcessingStoryMedia, setIsProcessingStoryMedia] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string>('original');
 
   // Text overlay state (on-canvas contentEditable, zero <input>/<textarea> fields)
@@ -456,7 +455,6 @@ export const StoriesBar: React.FC = () => {
     setIsAddStoryOpen(false);
     setActiveTool(null);
     setIsEditingText(false);
-    setStoryMediaError(null);
     setSnapGuides({ horizontal: false, vertical: false });
     storyAudio.stop();
     setPreviewingTrack(null);
@@ -478,10 +476,9 @@ export const StoriesBar: React.FC = () => {
 
   const loadImageFile = async (file?: File | null) => {
     if (!file || !file.type.startsWith('image/')) return;
-    setIsCheckingStoryMedia(true);
-    setStoryMediaError(null);
+    setIsProcessingStoryMedia(true);
     try {
-      const result = await processAndModerateImageFile(file, {
+      const result = await processImageFile(file, {
         maxDimension: 1400,
         quality: 0.86,
         context: 'story image'
@@ -493,7 +490,7 @@ export const StoriesBar: React.FC = () => {
         showToast(result.error);
       }
     } finally {
-      setIsCheckingStoryMedia(false);
+      setIsProcessingStoryMedia(false);
     }
   };
 
@@ -1141,8 +1138,7 @@ export const StoriesBar: React.FC = () => {
     setDraggingItemId(null);
     setIsOverTrash(false);
     setNewStoryMedia('');
-    setIsCheckingStoryMedia(false);
-    setStoryMediaError(null);
+    setIsProcessingStoryMedia(false);
     setSelectedFilter('original');
     setIsTextVisible(false);
     setIsEditingText(false);
