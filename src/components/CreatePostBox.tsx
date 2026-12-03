@@ -568,7 +568,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             </div>
           )}
 
-          {isCheckingImages && (
+          {isProcessingImages && (
             <div className="my-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
               <span>Preparing uploaded images...</span>
@@ -1043,13 +1043,13 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <button
             type="button"
-            disabled={isCheckingImages}
+            disabled={isProcessingImages}
             onClick={() => fileInputRef.current?.click()}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 disabled:opacity-40"
             title="Attach photo"
             aria-label="Attach photo"
           >
-            {isCheckingImages ? (
+            {isProcessingImages ? (
               <Loader2 className="w-[18px] h-[18px] animate-spin text-emerald-500" />
             ) : (
               <Image className="w-[18px] h-[18px]" />
@@ -1167,7 +1167,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             <button
               type="button"
               onClick={handleSaveAsDraft}
-              disabled={charCount > maxChars || isCheckingImages}
+              disabled={charCount > maxChars || isProcessingImages}
               className="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">
@@ -1182,7 +1182,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!hasContent || charCount > maxChars || isCheckingImages || (isScheduleOpen && !isScheduleValid)}
+            disabled={!hasContent || charCount > maxChars || isProcessingImages || (isScheduleOpen && !isScheduleValid)}
             className={`h-9 px-3.5 sm:px-4 rounded-xl text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer shadow-xs active:scale-[0.98] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
               isScheduleOpen
                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
