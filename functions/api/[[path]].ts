@@ -1,6 +1,6 @@
 import { scrypt } from "scrypt-js";
 
-interface Env { DB: D1Database; ADMIN_PASSCODE?: string; GEMINI_API_KEY?: string }
+interface Env { DB: D1Database; ADMIN_PASSCODE?: string }
 interface D1Database {
   prepare(query: string): D1PreparedStatement;
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<T[]>;
@@ -123,36 +123,6 @@ async function pruneStories(db:D1Database) {
 }
 async function handle(request:Request,env:Env) {
   const url=new URL(request.url); const path=url.pathname; const method=request.method;
-  if(path==="/api/moderate-image" && method==="POST") {
-    const b=await request.json() as any;
-    const imageDataUrl=typeof b?.imageDataUrl==="string"?b.imageDataUrl.trim():"";
-    if(!imageDataUrl) return json({allowed:false,error:"Image payload is required."},400);
-    const match=/^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/i.exec(imageDataUrl);
-    if(!match||!["image/png","image/jpeg","image/jpg","image/webp","image/gif"].includes(match[1].toLowerCase())) return json({allowed:false,error:"Unsupported image format. Please upload a PNG, JPEG, WebP, or GIF image."},400);
-    const mimeType=match[1].toLowerCase()==="image/jpg"?"image/jpeg":match[1].toLowerCase();
-    const base64Data=match[2]; const estimatedBytes=Math.floor(base64Data.length*3/4);
-    if(estimatedBytes<=0||estimatedBytes>12*1024*1024) return json({allowed:false,error:"Image exceeds the 12MB upload limit."},400);
-    if(!env.GEMINI_API_KEY) return json({allowed:false,error:"Image safety moderation requires GEMINI_API_KEY in Pages Functions secrets."},503);
-    const surface=typeof b.context==="string"&&b.context.trim()?b.context.trim():"user upload";
-    const systemInstruction="You are a strict yet fair image safety moderator for a general social media app. Set allowed=false if the image depicts explicit nudity or sexual content, sexually suggestive adult content, graphic violence, gore, blood/injuries, self-harm or suicide encouragement, hate symbols, slurs, harassment/abuse, CSAM, illegal drugs paraphernalia/manufacture, or dangerous weapon threats. Set allowed=true for normal everyday photos, portraits, fashion, food, art, architecture, nature, pets, memes, screenshots, and brand graphics. Respond only with the JSON schema.";
-    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        contents:[{parts:[{inline_data:{mime_type:mimeType,data:base64Data}},{text:`Evaluate whether this uploaded image (${surface}) is appropriate for a general public social media platform.`}]}],
-        system_instruction:{parts:[{text:systemInstruction}]},
-        generationConfig:{responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{allowed:{type:"BOOLEAN"},category:{type:"STRING"},reason:{type:"STRING"}},required:["allowed","category","reason"]},thinkingConfig:{thinkingLevel:"LOW"}}
-      })
-    });
-    if(!response.ok) return json({allowed:false,error:"Image moderation could not complete right now. Please try again."},502);
-    const result=await response.json() as any;
-    const candidate=result.candidates?.[0]; const finish=candidate?.finishReason;
-    if(result.promptFeedback?.blockReason||finish==="SAFETY"||finish==="PROHIBITED_CONTENT") return json({allowed:false,category:"safety_blocked",reason:"This image violates community safety guidelines and cannot be uploaded."});
-    const raw= candidate?.content?.parts?.map((p:any)=>p.text||"").join("").trim()||"";
-    if(!raw) return json({allowed:false,error:"Image moderation returned an empty response. Please try again."},502);
-    let parsed:any; try{parsed=JSON.parse(raw)}catch{return json({allowed:false,error:"Image moderation returned an invalid response. Please try again."},502)}
-    const allowed=parsed.allowed===true;
-    return json({allowed,category:parsed.category||(allowed?"safe":"other_inappropriate"),reason:parsed.reason||(allowed?"Image passed safety check.":"This image was flagged as inappropriate and cannot be uploaded.")});
-  }
   if(path==="/api/health") {
     const row=await env.DB.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").first<{count:number}>();
     return json({ok:true,database:"connected",tables:row?.count||0});
