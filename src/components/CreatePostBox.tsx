@@ -81,7 +81,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
 
   const [content, setContent] = useState('');
   const [images, setImages] = useState<string[]>([]);
-  const [isProcessingImages, setIsCheckingImages] = useState(false);
+  const [isProcessingImages, setIsProcessingImages] = useState(false);
   const [isPollOpen, setIsPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
@@ -316,13 +316,13 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
     e.target.value = '';
     if (files.length === 0) return;
 
-    setIsCheckingImages(true);
+    setIsProcessingImages(true);
     try {
       const approved: string[] = [];
       let firstRejection: string | null = null;
 
       for (const file of files) {
-        const result = await processAndModerateImageFile(file, {
+        const result = await processImageFile(file, {
           maxDimension: 1400,
           quality: 0.86,
         });
@@ -340,7 +340,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         showToast(firstRejection);
       }
     } finally {
-      setIsCheckingImages(false);
+      setIsProcessingImages(false);
     }
   };
 
