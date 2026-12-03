@@ -5,7 +5,6 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import * as tf from '@tensorflow/tfjs-node';
 import * as nsfwjs from 'nsfwjs';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 type CollectionName =
   | 'users'
@@ -442,20 +441,6 @@ function getRecordOwnerId(collection: CollectionName, record: BaseRecord): strin
   }
 }
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build'
-      }
-    }
-  });
-}
 
 function resolveAppBaseUrl(req: Request): string {
   const envUrl = process.env.APP_URL?.trim();
