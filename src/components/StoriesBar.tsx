@@ -481,7 +481,6 @@ export const StoriesBar: React.FC = () => {
       const result = await processImageFile(file, {
         maxDimension: 1400,
         quality: 0.86,
-        context: 'story image'
       });
       if (result.ok) {
         setNewStoryMedia(result.dataUrl);
