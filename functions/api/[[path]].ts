@@ -128,7 +128,7 @@ async function handle(request:Request,env:Env) {
     return json({ok:true,database:"connected",tables:row?.count||0});
   }
   if(path==="/api/auth/signup" && method==="POST") {
-    const b=await request.json() as Promise<any>; const name=typeof b.name==="string"?b.name.trim():""; const handle=String(b.handle||"").trim().replace(/^@/,"").toLowerCase(); const email=String(b.email||"").trim().toLowerCase(); const password=String(b.password||"");
+    const b=await request.json() as any; const name=typeof b.name==="string"?b.name.trim():""; const handle=String(b.handle||"").trim().replace(/^@/,"").toLowerCase(); const email=String(b.email||"").trim().toLowerCase(); const password=String(b.password||"");
     if(!name) return json({error:"Please enter your full name."},400);
     if(handle.length<2) return json({error:"Please enter a valid username handle."},400);
     if(!email.includes("@")) return json({error:"Please enter a valid email address."},400);
@@ -139,7 +139,7 @@ async function handle(request:Request,env:Env) {
     await upsert(env.DB,"users",user); const token=await createSession(env,user.id); return json({user:safeUser(user),token},201);
   }
   if(path==="/api/auth/signin" && method==="POST") {
-    const b=await request.json() as Promise<any>; const identifier=String(b.identifier||"").trim(); const password=String(b.password||"");
+    const b=await request.json() as any; const identifier=String(b.identifier||"").trim(); const password=String(b.password||"");
     if(!identifier) return json({error:"Please enter your email or username."},400);
     const user=await findUser(env.DB,identifier); if(!user) return json({error:"No account found with this username or email."},401);
     if(!await verifyPassword(password,String(user.passwordHash||""))) return json({error:"Incorrect password."},401);
@@ -148,7 +148,7 @@ async function handle(request:Request,env:Env) {
   }
   if(path==="/api/auth/reset-password" && method==="POST") {
     const current=await sessionUser(env,request); if(!current) return json({error:"Sign in is required to change your password."},401);
-    const b=await request.json() as Promise<any>; const password=String(b.newPassword||"");
+    const b=await request.json() as any; const password=String(b.newPassword||"");
     if(password.length<6) return json({error:"New password must be at least 6 characters."},400);
     current.passwordHash=await hashPassword(password); await upsert(env.DB,"users",current);
     return json({user:safeUser(current),token:await createSession(env,current.id)});
@@ -157,7 +157,7 @@ async function handle(request:Request,env:Env) {
   if(path==="/api/auth/signout" && method==="POST") { const token=tokenFrom(request); if(token) await env.DB.prepare("DELETE FROM app_sessions WHERE token_hash=?").bind(await sha256(token)).run(); return json({ok:true}); }
   if(path==="/api/db/snapshot" && method==="GET") { await pruneStories(env.DB); return json(await snapshot(env.DB)); }
   if(path==="/api/db/migrate" && method==="POST") {
-    const b=await request.json() as Promise<any>; if(!b||typeof b!=="object") return json({error:"Invalid migration payload."},400);
+    const b=await request.json() as any; if(!b||typeof b!=="object") return json({error:"Invalid migration payload."},400);
     for(const c of COLLECTIONS) if(Array.isArray(b[c])) for(const raw of b[c]) {
       if(!raw||typeof raw!=="object"||typeof raw.id!=="string"||!raw.id.trim()) continue;
       const deleted=await env.DB.prepare("SELECT id FROM app_deleted_ids WHERE collection=? AND id=?").bind(c,raw.id).first();
@@ -171,12 +171,12 @@ async function handle(request:Request,env:Env) {
     await pruneStories(env.DB); return json(await snapshot(env.DB));
   }
   if(path==="/api/db/claim-admin-pin" && method==="POST") {
-    const b=await request.json() as Promise<any>; const pin=String(b.pin||"").trim(); if(pin.length<4) return json({error:"Passcode must be at least 4 characters."},400);
+    const b=await request.json() as any; const pin=String(b.pin||"").trim(); if(pin.length<4) return json({error:"Passcode must be at least 4 characters."},400);
     const prefs=await preferences(env.DB); if(prefs.adminPinHash||env.ADMIN_PASSCODE) return json({error:"Admin passcode is already configured."},409);
     await setPref(env.DB,"adminPinHash",await hashPassword(pin)); return json({ok:true,adminToken:await createAdminSession(env)});
   }
   if(path==="/api/db/verify-admin-pin" && method==="POST") {
-    const b=await request.json() as Promise<any>; const pin=typeof b.pin==="string"?b.pin.trim():""; const prefs=await preferences(env.DB);
+    const b=await request.json() as any; const pin=typeof b.pin==="string"?b.pin.trim():""; const prefs=await preferences(env.DB);
     let valid=false;
     if(env.ADMIN_PASSCODE) valid=equal(pin,env.ADMIN_PASSCODE);
     else if(prefs.adminPinHash) valid=await verifyPassword(pin,String(prefs.adminPinHash));
@@ -184,7 +184,7 @@ async function handle(request:Request,env:Env) {
     return json({valid:true,adminToken:await createAdminSession(env)});
   }
   if(path==="/api/db/preferences" && method==="PUT") {
-    const b=await request.json() as Promise<any>; if(!b||typeof b!=="object") return json({error:"Invalid preferences payload."},400);
+    const b=await request.json() as any; if(!b||typeof b!=="object") return json({error:"Invalid preferences payload."},400);
     const user=await sessionUser(env,request); const admin=await isAdmin(env,request); const prefs=await preferences(env.DB);
     if(b.theme==="dark"||b.theme==="light") await setPref(env.DB,"theme",b.theme);
     if(b.adminTheme==="dark"||b.adminTheme==="light") { if(!admin&&(prefs.adminPinHash||env.ADMIN_PASSCODE)) return json({error:"Admin authorization required."},401); await setPref(env.DB,"adminTheme",b.adminTheme); }
@@ -203,7 +203,7 @@ async function handle(request:Request,env:Env) {
     const collection=decodeURIComponent(match[1]) as Collection; if(!COLLECTIONS.includes(collection)) return json({error:"Invalid database collection."},400);
     const user=await sessionUser(env,request); const admin=await isAdmin(env,request);
     if(collection!=="analyticsEvents"&&!user&&!admin) return json({error:"Please sign in to save changes."},401);
-    const b=await request.json() as Promise<any>; const records=Array.isArray(b?.records)?b.records:[(b?.record??b)];
+    const b=await request.json() as any; const records=Array.isArray(b?.records)?b.records:[(b?.record??b)];
     for(const incoming of records) {
       if(!incoming||typeof incoming!=="object"||typeof incoming.id!=="string"||!incoming.id.trim()) continue;
       let record=incoming;
