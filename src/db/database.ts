@@ -193,8 +193,20 @@ async function sha256Hex(input: string): Promise<string> {
 class PulseDatabase {
   private initPromise: Promise<LocalDbSnapshot> | null = null;
   private snapshotCache: LocalDbSnapshot | null = null;
-  private authToken: string | null = null;
+  private authToken: string | null = safeGetStorage()?.getItem('loopora_auth_token_v1') || null;
   private adminToken: string | null = null;
+
+  private setAuthToken(token: string | null): void {
+    this.authToken = token;
+    const storage = safeGetStorage();
+    if (!storage) return;
+    try {
+      if (token) storage.setItem('loopora_auth_token_v1', token);
+      else storage.removeItem('loopora_auth_token_v1');
+    } catch {
+      // Keep the in-memory session working if browser storage is unavailable.
+    }
+  }
 
   private buildHeaders(includeJson = false): HeadersInit {
     const headers: Record<string, string> = {};
@@ -481,7 +493,7 @@ class PulseDatabase {
     if (!res.ok || !body.user || !body.token) {
       throw new Error(body.error || 'Error creating account.');
     }
-    this.authToken = body.token;
+    this.setAuthToken(body.token);
     this.syncUserInSnapshot(body.user);
     return body.user;
   }
@@ -501,7 +513,7 @@ class PulseDatabase {
     if (!res.ok || !body.user || !body.token) {
       throw new Error(body.error || 'Failed to sign in.');
     }
-    this.authToken = body.token;
+    this.setAuthToken(body.token);
     this.syncUserInSnapshot(body.user);
     return body.user;
   }
@@ -521,14 +533,14 @@ class PulseDatabase {
     if (!res.ok || !body.user || !body.token) {
       throw new Error(body.error || 'Failed to update password.');
     }
-    this.authToken = body.token;
+    this.setAuthToken(body.token);
     this.syncUserInSnapshot(body.user);
     return body.user;
   }
 
   async signOut(): Promise<void> {
     const token = this.authToken;
-    this.authToken = null;
+    this.setAuthToken(null);
     if (!token) return;
     await fetch('/api/auth/signout', {
       method: 'POST',
@@ -543,12 +555,12 @@ class PulseDatabase {
         headers: this.buildHeaders(false)
       });
       if (!res.ok) {
-        this.authToken = null;
+        this.setAuthToken(null);
         return null;
       }
       const data = (await res.json()) as { user?: UserAccount | null };
       if (!data.user) {
-        this.authToken = null;
+        this.setAuthToken(null);
         return null;
       }
       this.syncUserInSnapshot(data.user);
