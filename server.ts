@@ -3,8 +3,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import * as tf from '@tensorflow/tfjs-node';
-import * as nsfwjs from 'nsfwjs';
 
 type CollectionName =
   | 'users'
@@ -568,8 +566,6 @@ function applySeoToHtml(rawHtml: string, req: Request): string {
   return html;
 }
 
-const IMAGE_DATA_URL_REGEX = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i;
-const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
 async function startServer() {
   const app = express();
@@ -1148,86 +1144,6 @@ ${routes
     } catch (error) {
       console.error('Failed to delete record:', error);
       res.status(500).json({ error: 'Failed to delete record from local database.' });
-    }
-  });
-
-  // --- Server-Side Image Content Moderation (local NSFWJS model) ---
-  // The model is loaded once per server instance and runs locally. No external
-  // moderation API key or per-image API charge is required.
-  let imageModerationModelPromise: ReturnType<typeof nsfwjs.load> | null = null;
-
-  const getImageModerationModel = () => {
-    if (!imageModerationModelPromise) {
-      tf.enableProdMode();
-      imageModerationModelPromise = nsfwjs.load();
-    }
-    return imageModerationModelPromise;
-  };
-
-  app.post('/api/moderate-image', async (req: Request, res: Response) => {
-    let imageTensor: ReturnType<typeof tf.node.decodeImage> | null = null;
-    try {
-      const { imageDataUrl } = (req.body || {}) as {
-        imageDataUrl?: unknown;
-        context?: unknown;
-      };
-
-      if (typeof imageDataUrl !== 'string' || !imageDataUrl.trim()) {
-        res.status(400).json({ allowed: false, error: 'Image payload is required.' });
-        return;
-      }
-
-      const match = IMAGE_DATA_URL_REGEX.exec(imageDataUrl.trim());
-      if (!match) {
-        res.status(400).json({
-          allowed: false,
-          error: 'Unsupported image format. Please upload a PNG, JPEG, WebP, or GIF image.'
-        });
-        return;
-      }
-
-      const base64Data = match[2];
-      const estimatedBytes = Math.floor((base64Data.length * 3) / 4);
-      if (estimatedBytes <= 0 || estimatedBytes > MAX_IMAGE_BYTES) {
-        res.status(400).json({
-          allowed: false,
-          error: 'Image exceeds the 12MB upload limit.'
-        });
-        return;
-      }
-
-      const imageBuffer = Buffer.from(base64Data, 'base64');
-      imageTensor = tf.node.decodeImage(imageBuffer, 3);
-      const model = await getImageModerationModel();
-      const predictions = await model.classify(imageTensor);
-
-      const score = (className: string) =>
-        predictions.find(prediction => prediction.className.toLowerCase() === className.toLowerCase())
-          ?.probability ?? 0;
-
-      const pornScore = score('Porn');
-      const hentaiScore = score('Hentai');
-      const sexyScore = score('Sexy');
-
-      // NSFWJS detects sexual imagery. It is not a general violence, hate, or
-      // self-harm classifier, so the response describes only the scope it checks.
-      const flagged = pornScore >= 0.25 || hentaiScore >= 0.25 || sexyScore >= 0.80;
-
-      res.json({
-        allowed: !flagged,
-        category: flagged ? 'sexual_content' : 'safe',
-        reason: flagged
-          ? 'This image may contain sexual content and cannot be uploaded.'
-          : 'Image passed the automated sexual-content check.'
-      });
-    } catch (error) {
-      console.error('Local image moderation error:', error);
-      res.status(503).json({
-        allowed: false,
-        error: 'The image safety checker is temporarily unavailable. Please try again shortly.'
-      });
-    } finally {
-      imageTensor?.dispose();
     }
   });
 
