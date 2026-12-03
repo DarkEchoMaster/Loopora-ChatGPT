@@ -16,10 +16,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
-  Loader2,
-  ShieldAlert
+  Loader2
 } from 'lucide-react';
-import { processAndModerateImageFile } from '../utils/imageModeration';
+import { processImageFile } from '../utils/imageProcessing';
 import {
   CommunityPollIcon,
   HashtagsIcon,
@@ -82,8 +81,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
 
   const [content, setContent] = useState('');
   const [images, setImages] = useState<string[]>([]);
-  const [isCheckingImages, setIsCheckingImages] = useState(false);
-  const [imageModerationError, setImageModerationError] = useState<string | null>(null);
+  const [isProcessingImages, setIsCheckingImages] = useState(false);
   const [isPollOpen, setIsPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
@@ -156,7 +154,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
   const resetComposer = () => {
     setContent('');
     setImages([]);
-    setImageModerationError(null);
     setIsPollOpen(false);
     setPollQuestion('');
     setPollOptions(['', '']);
@@ -320,7 +317,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
     if (files.length === 0) return;
 
     setIsCheckingImages(true);
-    setImageModerationError(null);
     try {
       const approved: string[] = [];
       let firstRejection: string | null = null;
@@ -329,7 +325,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         const result = await processAndModerateImageFile(file, {
           maxDimension: 1400,
           quality: 0.86,
-          context: 'post image'
         });
         if (result.ok) {
           approved.push(result.dataUrl);
@@ -342,7 +337,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         setImages(prev => [...prev, ...approved]);
       }
       if (firstRejection) {
-        setImageModerationError(firstRejection);
         showToast(firstRejection);
       }
     } finally {
@@ -577,24 +571,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
           {isCheckingImages && (
             <div className="my-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500 shrink-0" />
-              <span>Scanning uploaded image for safety...</span>
-            </div>
-          )}
-
-          {imageModerationError && (
-            <div className="my-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 min-w-0">
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{imageModerationError}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setImageModerationError(null)}
-                className="text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
-                aria-label="Dismiss image warning"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <span>Preparing uploaded images...</span>
             </div>
           )}
 
