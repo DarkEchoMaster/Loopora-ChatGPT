@@ -1,0 +1,6 @@
+{
+  "name": "Pulse Social",
+  "description": "A modern, vibrant social media platform for sharing updates, media, stories, exploring trending topics, and real-time community interactions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
