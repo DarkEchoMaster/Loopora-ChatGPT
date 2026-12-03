@@ -1180,7 +1180,7 @@ export const StoriesBar: React.FC = () => {
   };
 
   const canPublish = Boolean(
-    !isCheckingStoryMedia &&
+    !isProcessingStoryMedia &&
     (newStoryMedia || storyText.trim() || stickers.length > 0 || selectedMusic)
   );
 
@@ -1405,7 +1405,7 @@ export const StoriesBar: React.FC = () => {
           )}
 
           {/* Story image processing indicator */}
-          {isCheckingStoryMedia && (
+          {isProcessingStoryMedia && (
             <div className="absolute inset-0 z-40 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center gap-2.5 pointer-events-auto">
               <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
               <span className="text-xs sm:text-sm font-semibold text-white">
@@ -1870,10 +1870,10 @@ export const StoriesBar: React.FC = () => {
             <button
               type="button"
               onClick={handlePublishStory}
-              disabled={!canPublish || isCheckingStoryMedia}
+              disabled={!canPublish || isProcessingStoryMedia}
               className="pointer-events-auto min-h-[46px] px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer transition-all shadow-xl shrink-0"
             >
-              <span>{isCheckingStoryMedia ? 'Checking...' : 'Post Story'}</span>
+              <span>{isProcessingStoryMedia ? 'Checking...' : 'Post Story'}</span>
               <Send className="w-4 h-4" />
             </button>
           </div>
