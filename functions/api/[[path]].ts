@@ -75,7 +75,7 @@ async function allRecords(db: D1Database, collection: Collection): Promise<Recor
 async function preferences(db: D1Database) {
   const rows=await db.prepare("SELECT key,value FROM app_preferences").all<{key:string;value:string}>();
   const out:Record<string,any>={};
-  for(const r of rows) try{out[r.key]=JSON.parse(r.value)}catch{}
+  for(const r of rows.results) try{out[r.key]=JSON.parse(r.value)}catch{}
   return out;
 }
 async function setPref(db:D1Database,key:string,value:unknown) {
