@@ -1,10 +1,7 @@
-interface Env { DB: D1Database }
-
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
-  try {
-    const result = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all<{ name: string }>();
-    return Response.json({ status: "ok", database: "d1", tables: result.results?.length ?? 0 });
-  } catch (error) {
-    return Response.json({ status: "error", database: "d1", message: error instanceof Error ? error.message : "Database unavailable" }, { status: 503 });
-  }
+interface DBStatement { first(): Promise<{ count?: number } | null> }
+interface DB { prepare(query: string): DBStatement }
+interface Context { env: { DB: DB } }
+export const onRequest = async ({ env }: Context) => {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").first();
+  return Response.json({ ok: true, database: "connected", tables: row?.count || 0 });
 };
