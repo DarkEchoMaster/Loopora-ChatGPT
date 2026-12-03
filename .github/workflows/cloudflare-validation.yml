@@ -4,6 +4,8 @@ on:
     branches: [cloudflare-d1-migration]
   pull_request:
     branches: [cloudflare-d1-migration]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,7 +14,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run build
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install
+      - name: Commit refreshed Bun lockfile
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- bun.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bun.lock
+            git commit -m "Refresh Bun lockfile for Cloudflare build"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - run: bun run build
       - run: npx tsc --noEmit
       - run: npx wrangler pages functions build functions --outfile=dist/_worker.js
