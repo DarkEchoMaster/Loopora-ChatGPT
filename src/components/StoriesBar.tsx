@@ -222,6 +222,8 @@ export const StoriesBar: React.FC = () => {
   const {
     stories,
     currentUser,
+    allUsers,
+    followingIds,
     isAuthenticated,
     openAuthModal,
     markStorySeen,
@@ -1275,7 +1277,17 @@ export const StoriesBar: React.FC = () => {
         </div>
 
         {/* Stories list from Database (strictly active within 24h) */}
-        {stories
+        {(currentUser
+          ? stories.filter(story =>
+              story.user.id === currentUser.id ||
+              followingIds.includes(story.user.id) ||
+              allUsers.some(user =>
+                user.id === story.user.id &&
+                Array.isArray(user.followingIds) &&
+                user.followingIds.includes(currentUser.id)
+              )
+            )
+          : [])
           .map((story) => {
             const now = Date.now();
             const ttlMs = 24 * 60 * 60 * 1000;
