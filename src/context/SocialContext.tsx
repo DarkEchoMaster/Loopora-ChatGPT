@@ -2068,6 +2068,8 @@ export const SocialProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       hashtags?: string[];
       stickers?: StorySticker[];
       music?: StoryMusic;
+      linkUrl?: string;
+      linkLabel?: string;
       textPosition?: { x: number; y: number };
       textScale?: number;
       textRotation?: number;
