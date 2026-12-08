@@ -96,14 +96,25 @@ async function upsert(db:D1Database,collection:Collection,record:RecordData) {
     .bind(collection,record.id,JSON.stringify(record),ownerId(collection,record),Date.now()).run();
   await db.prepare("DELETE FROM app_deleted_ids WHERE collection=? AND id=?").bind(collection,record.id).run();
 }
-async function snapshot(db:D1Database) {
+async function snapshot(db:D1Database, viewerId?:string|null) {
   const data:Record<string,any>={version:1};
   for(const c of COLLECTIONS) data[c]=await allRecords(db,c);
   const deleted=await db.prepare("SELECT collection,id FROM app_deleted_ids").all<{collection:string;id:string}>();
   data.deletedIds={}; for(const row of deleted.results) (data.deletedIds[row.collection] ||= []).push(row.id);
   const prefs=await preferences(db);
   data.preferences={theme:prefs.theme,adminTheme:prefs.adminTheme,savedContactsByUser:prefs.savedContactsByUser,hasAdminPin:!!prefs.adminPinHash || !!(globalThis as any).__adminConfigured};
-  data.users=data.users.map(safeUser);
+  const users=data.users as RecordData[];
+  if(!viewerId) {
+    data.stories=[];
+  } else {
+    const viewer=users.find(u=>u.id===viewerId);
+    const allowedOwners=new Set<string>([viewerId,...(Array.isArray(viewer?.followingIds)?viewer.followingIds.filter((id:any)=>typeof id==="string"):[])]);
+    for(const candidate of users) {
+      if(candidate.id!==viewerId && Array.isArray(candidate.followingIds) && candidate.followingIds.includes(viewerId)) allowedOwners.add(candidate.id);
+    }
+    data.stories=(data.stories as RecordData[]).filter(story=>allowedOwners.has(String(story.user?.id||"")));
+  }
+  data.users=users.map(safeUser);
   return data;
 }
 async function findUser(db:D1Database,identifier:string) {
@@ -155,7 +166,7 @@ async function handle(request:Request,env:Env) {
   }
   if(path==="/api/auth/session" && method==="GET") { const user=await sessionUser(env,request); return user?json({user:safeUser(user)}):json({user:null},401); }
   if(path==="/api/auth/signout" && method==="POST") { const token=tokenFrom(request); if(token) await env.DB.prepare("DELETE FROM app_sessions WHERE token_hash=?").bind(await sha256(token)).run(); return json({ok:true}); }
-  if(path==="/api/db/snapshot" && method==="GET") { await pruneStories(env.DB); return json(await snapshot(env.DB)); }
+  if(path==="/api/db/snapshot" && method==="GET") { await pruneStories(env.DB); const viewer=await sessionUser(env,request); return json(await snapshot(env.DB,viewer?.id||null)); }
   if(path==="/api/db/migrate" && method==="POST") {
     const b=await request.json() as any; if(!b||typeof b!=="object") return json({error:"Invalid migration payload."},400);
     for(const c of COLLECTIONS) if(Array.isArray(b[c])) for(const raw of b[c]) {
