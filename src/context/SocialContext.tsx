@@ -107,6 +107,8 @@ interface SocialContextType {
       hashtags?: string[];
       stickers?: StorySticker[];
       music?: StoryMusic;
+      linkUrl?: string;
+      linkLabel?: string;
       textPosition?: { x: number; y: number };
       textScale?: number;
       textRotation?: number;
@@ -2088,6 +2090,8 @@ export const SocialProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         textRotation: text?.trim() ? (extras?.textRotation ?? 0) : undefined,
         stickers: extras?.stickers && extras.stickers.length > 0 ? extras.stickers : undefined,
         music: extras?.music,
+        linkUrl: extras?.linkUrl,
+        linkLabel: extras?.linkLabel?.trim() || undefined,
         caption: extras?.caption?.trim() || undefined,
         filter: extras?.filter && extras.filter !== 'original' ? extras.filter : undefined,
         hashtags: mergedHashtags.length > 0 ? mergedHashtags : undefined,
