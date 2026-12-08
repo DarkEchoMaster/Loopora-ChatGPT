@@ -112,6 +112,8 @@ export interface StorySlide {
   textRotation?: number;
   stickers?: StorySticker[];
   music?: StoryMusic;
+  linkUrl?: string;
+  linkLabel?: string;
   caption?: string;
   filter?: string;
   hashtags?: string[];
