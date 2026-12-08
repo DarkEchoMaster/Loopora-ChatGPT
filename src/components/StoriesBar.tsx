@@ -1252,6 +1252,8 @@ export const StoriesBar: React.FC = () => {
         return 'Image Filters';
       case 'time':
         return 'Post Time';
+      case 'link':
+        return 'Add Website Link';
     }
   };
 
